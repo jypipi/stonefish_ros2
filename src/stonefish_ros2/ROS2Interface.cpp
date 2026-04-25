@@ -43,6 +43,8 @@
 #include "pcl/point_types.h"
 #include "pcl_conversions/pcl_conversions.h"
 
+#include <cstdlib>
+
 #include "stonefish_ros2/msg/dvl.hpp"
 #include "stonefish_ros2/msg/ins.hpp"
 #include "stonefish_ros2/msg/beacon_info.hpp"
@@ -694,7 +696,11 @@ void ROS2Interface::PublishEventBasedCamera(rclcpp::PublisherBase::SharedPtr pub
         msg.events[i].x = (unsigned int)(data[i*2] >> 16);
         msg.events[i].y = (unsigned int)(data[i*2] & 0xFFFF); 
         //Next 4 bytes - polarity and time
-        msg.events[i].ts = msg.header.stamp + rclcpp::Duration(0, abs(data[i*2+1]));
+        const int64_t dt_ns = std::llabs(static_cast<int64_t>(data[i*2+1]));
+        const rclcpp::Time t = rclcpp::Time(msg.header.stamp) + rclcpp::Duration(0, dt_ns);
+        const int64_t ns = t.nanoseconds();
+        msg.events[i].ts.sec = static_cast<int32_t>(ns / 1000000000LL);
+        msg.events[i].ts.nanosec = static_cast<uint32_t>(ns % 1000000000LL);
         msg.events[i].polarity = data[i*2+1] > 0;
     }
     std::static_pointer_cast<rclcpp::Publisher<stonefish_ros2::msg::EventArray>>(pub)->publish(msg);
